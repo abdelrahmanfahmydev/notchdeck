@@ -1,0 +1,52 @@
+name: motion
+run-name: NotchDeck motion recording (demo data)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/motion.yml', 'Sources/**']
+permissions:
+  contents: read
+# Screen recording of the app on a CI VM in DEMO mode. A pointer drag is sent with cliclick,
+# so this shows real pointer interaction with the real app UI, but the track is demo data.
+# It is not a real player and not audio analysis.
+jobs:
+  record:
+    name: motion recording (arm64)
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the app
+        run: bash scripts/build-app.sh "$PWD/build/NotchDeck.app"
+      - name: Record
+        continue-on-error: true
+        run: |
+          mkdir -p rec; sw_vers > rec/env.txt; uname -m >> rec/env.txt
+          brew install cliclick >> rec/env.txt 2>&1 || echo "cliclick install failed" >> rec/env.txt
+          STATE_DIR="$HOME/Library/Application Support/NotchDeck"; mkdir -p "$STATE_DIR"
+          printf '{"collapseDelay":0.35,"isExpanded":true,"lastSavedAt":"2026-01-01T00:00:00Z","sampleInterval":1,"selectedTab":"nowPlaying","showMenuBarFallback":true,"version":1}' > "$STATE_DIR/state.json"
+          env NOTCHDECK_DEBUG=1 NOTCHDECK_DEMO=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" "$PWD/build/NotchDeck.app/Contents/MacOS/NotchDeck" > rec/app.log 2>&1 &
+          for _ in $(seq 1 60); do test -f deck-ready && break; sleep 1; done
+          sleep 3
+          screencapture -x rec/full.png
+          (screencapture -v -V 14 rec/motion.mov >> rec/env.txt 2>&1 &)
+          sleep 3
+          cliclick m:450,126 >> rec/env.txt 2>&1 || true; sleep 1
+          cliclick dd:450,126 >> rec/env.txt 2>&1 || true
+          for x in 480 520 560 600 640; do cliclick dm:$x,126 >> rec/env.txt 2>&1 || true; sleep 0.3; done
+          cliclick du:640,126 >> rec/env.txt 2>&1 || true
+          sleep 2
+          cliclick m:520,100 >> rec/env.txt 2>&1 || true
+          sleep 6
+          screencapture -x rec/after.png
+          pkill -x NotchDeck || true
+          ls -la rec >> rec/env.txt; cat rec/env.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: motion-demo-arm64
+          path: rec/
+          retention-days: 14
