@@ -439,6 +439,41 @@ struct SmoothArea: View {
 
 // MARK: - Now playing
 
+/// Filled hump profile that rides on top of the played bar: a few broad, soft hills of
+/// slowly varying height, like the wavy played area of Android media players.
+/// Decorative motion driven by the clock. It is NOT an analysis of the audio.
+struct HumpArea: Shape {
+    var phase: Double
+    var height: CGFloat
+    var wavelength: CGFloat = 104
+    /// Where the flat bar's top edge sits inside `rect`.
+    var baseline: CGFloat
+
+    var animatableData: AnimatablePair<Double, CGFloat> {
+        get { AnimatablePair(phase, height) }
+        set { phase = newValue.first; height = newValue.second }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let width = max(1, rect.width)
+        path.move(to: CGPoint(x: 0, y: baseline))
+        var x: CGFloat = 0
+        while x <= width {
+            let edge: CGFloat = min(1, min(x, width - x) / 22)
+            let taper: CGFloat = edge * edge * (3 - 2 * edge)
+            let hill: CGFloat = 0.5 + 0.5 * sin(x / wavelength * 2 * .pi - CGFloat(phase))
+            let vary: CGFloat = 0.62 + 0.38 * sin(x / 190 * 2 * .pi - CGFloat(phase) * 0.4 + 1.2)
+            path.addLine(to: CGPoint(x: x, y: baseline - height * hill * vary * taper))
+            x += 1
+        }
+        path.addLine(to: CGPoint(x: width, y: baseline + 1))
+        path.addLine(to: CGPoint(x: 0, y: baseline + 1))
+        path.closeSubpath()
+        return path
+    }
+}
+
 /// Decorative wavy line shape. The wave is NOT an analysis of the audio.
 /// Broad humps whose height slowly varies along the line and tapers at both ends,
 /// like the wavy progress in Android and Material media players.
@@ -483,26 +518,35 @@ struct Scrubber: View {
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
-            let phase = isPlaying ? context.date.timeIntervalSinceReferenceDate * 2.4 : 0
+            let phase = isPlaying ? context.date.timeIntervalSinceReferenceDate * 1.3 : 0
             GeometryReader { geometry in
                 let width = max(1, geometry.size.width)
                 let shown = dragging ?? progress
                 let x = width * CGFloat(min(1, max(0, shown)))
                 let active = hovering || dragging != nil
-                ZStack(alignment: .leading) {
-                    // Remaining part of the track: a flat line.
-                    Capsule().fill(Color.white.opacity(0.28)).frame(height: 4)
-                    // Played part: broad decorative wave that eases flat when paused.
-                    WavyLine(phase: phase, amplitude: isPlaying ? (active ? 6.5 : 5.5) : 0)
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
-                        .mask(Rectangle().frame(width: max(0, x)).frame(maxWidth: .infinity, alignment: .leading))
-                        .animation(.easeInOut(duration: 0.4), value: isPlaying)
+                let bar: CGFloat = 9
+                let mid: CGFloat = 20
+                ZStack(alignment: .topLeading) {
+                    // Remaining part of the track: a thinner, translucent rounded bar.
+                    Capsule().fill(Color.white.opacity(0.30))
+                        .frame(width: max(0, width - x), height: 5)
+                        .offset(x: x, y: mid - 2.5)
+                    // Played part: a solid rounded bar with soft hills on top that ease flat when paused.
+                    Capsule().fill(Color.white.opacity(0.92))
+                        .frame(width: max(bar, x), height: bar)
+                        .offset(y: mid - bar / 2)
+                    HumpArea(phase: phase, height: isPlaying ? (active ? 11 : 9) : 0, baseline: 8)
+                        .fill(Color.white.opacity(0.92))
+                        .frame(width: max(1, x), height: 8)
+                        .offset(y: mid - bar / 2 - 8 + 1)
+                        .animation(.easeInOut(duration: 0.45), value: isPlaying)
                     Circle()
                         .fill(Color.white)
-                        .frame(width: active ? 17 : 14, height: active ? 17 : 14)
-                        .shadow(color: .black.opacity(0.3), radius: 3)
-                        .offset(x: max(0, x - (active ? 8.5 : 7)))
+                        .frame(width: active ? 22 : 19, height: active ? 22 : 19)
+                        .shadow(color: .black.opacity(0.25), radius: 3)
+                        .offset(x: x - (active ? 11 : 9.5), y: mid - (active ? 11 : 9.5))
                 }
+                .frame(width: width, height: 40, alignment: .topLeading)
                 .animation(.spring(response: 0.25, dampingFraction: 0.8), value: active)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
@@ -520,7 +564,7 @@ struct Scrubber: View {
                 )
             }
         }
-        .frame(height: 26)
+        .frame(height: 40)
         .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("TrackProgress")
         .accessibilityLabel("Track position")
@@ -537,18 +581,18 @@ struct NowPlayingTab: View {
 
     var body: some View {
         let playing = model.nowPlaying
-        return VStack(alignment: .leading, spacing: 4) {
+        return VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
                     Text(playing.isEmpty ? "Nothing playing" : playing.title)
-                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .font(.system(size: 21, weight: .bold, design: .rounded))
                         .foregroundColor(.white)
                         .lineLimit(1)
                         .accessibilityIdentifier("TrackTitle")
                     if !playing.isEmpty { PlayingBars(isPlaying: playing.isPlaying) }
                 }
                 Text(playing.isEmpty ? "Nothing is reporting playback yet" : playing.artist)
-                    .font(.system(size: 12.5, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.78))
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundColor(.white.opacity(0.85))
                     .lineLimit(1)
                     .accessibilityIdentifier("TrackArtist")
                 if playing.isEmpty {
@@ -582,26 +626,31 @@ struct NowPlayingTab: View {
                 HStack {
                     Text(Format.clock(playing.elapsed))
                     Spacer()
+                    Text(playing.isEmpty ? "source: \(playing.source)" : "\(playing.source)")
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.35))
+                    .accessibilityIdentifier("MediaSource")
+                    Spacer()
                     Text(Format.clock(playing.duration))
                 }
-                .font(.system(size: 9, weight: .medium, design: .rounded).monospacedDigit())
-                .foregroundColor(.white.opacity(0.55))
+                .font(.system(size: 11, weight: .semibold, design: .rounded).monospacedDigit())
+                .foregroundColor(.white.opacity(0.8))
 
-                HStack(spacing: 18) {
+                HStack(spacing: 36) {
                     Spacer()
-                    transport("backward.fill", size: 14, identifier: "MediaPrevious", label: "Previous") {
+                    transport("backward.fill", size: 20, identifier: "MediaPrevious", label: "Previous") {
                         actions.media(.previous)
                     }
                     Button(action: { actions.media(.toggle) }) {
                         Image(systemName: playing.isPlaying ? "pause.fill" : "play.fill")
-                            .font(.system(size: 22, weight: .bold))
+                            .font(.system(size: 26, weight: .bold))
                             .foregroundColor(.white)
                             .frame(width: 44, height: 34)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("MediaToggle")
                     .accessibilityLabel(playing.isPlaying ? "Pause" : "Play")
-                    transport("forward.fill", size: 14, identifier: "MediaNext", label: "Next") {
+                    transport("forward.fill", size: 20, identifier: "MediaNext", label: "Next") {
                         actions.media(.next)
                     }
                     Spacer()
@@ -614,15 +663,10 @@ struct NowPlayingTab: View {
                     .accessibilityIdentifier("MediaRefresh")
                     .accessibilityLabel("Read Music or Spotify")
                 }
-
-                Text(playing.isEmpty ? "source: \(playing.source)" : "\(playing.source)")
-                    .font(.system(size: 8, weight: .medium, design: .rounded))
-                    .foregroundColor(.white.opacity(0.35))
-                    .accessibilityIdentifier("MediaSource")
         }
-        .padding(.horizontal, 22)
-        .padding(.top, 8)
-        .padding(.bottom, 12)
+        .padding(.horizontal, 24)
+        .padding(.top, 4)
+        .padding(.bottom, 8)
     }
 
     private func artwork(for playing: NowPlaying) -> some View {
