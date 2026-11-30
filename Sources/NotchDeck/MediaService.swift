@@ -75,8 +75,8 @@ final class MediaService {
     func startPolling() {
         guard MediaService.appleScriptOptIn, !demo, pollTimer == nil else { return }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-            guard let self, let last = self.last else { self.refreshViaAppleScript(); return }
-            if last.source == "MediaRemote" && last.isPlaying { return }
+            guard let self else { return }
+            if let last = self.last, last.source == "MediaRemote" && last.isPlaying { return }
             self.refreshViaAppleScript()
         }
     }

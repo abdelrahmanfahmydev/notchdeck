@@ -78,8 +78,8 @@ final class NotchPanelController {
             select: { [weak self] tab in self?.select(tab: tab) },
             media: { [weak self] command in self?.media(command) },
             refreshMedia: { [weak self] in self?.refreshMedia() },
-            allowPlayers: { [weak self] in self?.mediaService?.allowPlayerControl() },
-            seek: { [weak self] seconds in self?.mediaService?.seek(to: seconds) }
+            seek: { [weak self] seconds in self?.mediaService?.seek(to: seconds) },
+            allowPlayers: { [weak self] in self?.mediaService?.allowPlayerControl() }
         )
         let root = DeckRootView(viewModel: viewModel, actions: actions)
         let hosting = NSHostingView(rootView: root)
