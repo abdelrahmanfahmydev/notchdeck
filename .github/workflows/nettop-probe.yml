@@ -4,25 +4,25 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# Diagnostic only: checks what `nettop` reports without sudo, per process and per interface type.
+# Diagnostic only: what `nettop` reports without sudo, from the installed help.
 jobs:
   probe:
     runs-on: macos-15
     timeout-minutes: 10
     steps:
-      - name: nettop probe
+      - name: nettop probe 2
         run: |
-          sw_vers; uname -m; whoami; id -u
-          echo "--- man nettop (interface and column options)"
-          man nettop | col -b | grep -E -i -A2 "^ +-m |-J |-P |-L |wifi|wired" | head -50
-          curl -s https://example.com -o /dev/null; curl -s https://github.com -o /dev/null &
-          echo "--- nettop, no sudo, per process, all interfaces"
-          nettop -P -L 2 -s 1 -J interface,bytes_in,bytes_out 2>&1 | head -30
-          echo "--- nettop -m wifi"
-          nettop -m wifi -P -L 2 -s 1 -J bytes_in,bytes_out 2>&1 | head -15
-          echo "--- nettop -m wired"
-          nettop -m wired -P -L 2 -s 1 -J bytes_in,bytes_out 2>&1 | head -15
-          echo "--- interfaces"
-          networksetup -listallhardwareports 2>&1 | head -20
-          echo "--- sudo nettop?"
-          sudo -n true 2>&1 | head -1
+          sw_vers -productVersion; uname -m; id -u
+          echo "--- installed usage"
+          nettop -h 2>&1 | head -40
+          echo "--- -t interface types"
+          for t in wifi wired external loopback; do echo "## -t $t"; nettop -t $t -P -L 1 -s 1 -J bytes_in,bytes_out 2>&1 | head -6; done
+          echo "--- column list"
+          nettop -P -L 1 -s 1 -x 2>&1 | head -3
+          nettop -P -L 1 -s 1 -J interface,state,rx_dupe,time,bytes_in,bytes_out,uuid 2>&1 | head -5
+          echo "--- process identity: pid and start time"
+          ps -axo pid=,lstart=,comm= | head -5
+          echo "--- interfaces seen"
+          ifconfig -l; networksetup -listallhardwareports 2>&1 | grep -E "Hardware Port|Device" | head -12
+          echo "--- two samples, delta check"
+          nettop -P -L 2 -s 2 -J bytes_in,bytes_out 2>&1 | grep -E "^(launchd|mDNSResponder|,)" | head -8
