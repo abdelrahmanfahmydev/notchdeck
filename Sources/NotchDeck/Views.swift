@@ -665,13 +665,23 @@ struct NowPlayingTab: View {
 /// Decorative motion driven by the clock, NOT by the audio signal.
 struct PlayingBars: View {
     let isPlaying: Bool
+
+    private func barHeight(_ i: Int, _ t: Double) -> CGFloat {
+        if !isPlaying { return 3 }
+        let speed: Double = 4.0 + Double(i) * 1.3
+        let offset: Double = Double(i) * 1.7
+        let wave: Double = 0.5 + 0.5 * sin(t * speed + offset)
+        return CGFloat(4.0 + 8.0 * wave)
+    }
+
     var body: some View {
         TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying)) { context in
-            let t = context.date.timeIntervalSinceReferenceDate
+            let t: Double = context.date.timeIntervalSinceReferenceDate
             HStack(alignment: .bottom, spacing: 2) {
                 ForEach(0..<4, id: \.self) { i in
-                    let h: CGFloat = isPlaying ? 4 + 8 * CGFloat(0.5 + 0.5 * sin(t * (4.0 + Double(i) * 1.3) + Double(i) * 1.7)) : 3
-                    Capsule().fill(Color.white.opacity(0.85)).frame(width: 2.5, height: h)
+                    Capsule()
+                        .fill(Color.white.opacity(0.85))
+                        .frame(width: 2.5, height: barHeight(i, t))
                 }
             }
             .frame(height: 13, alignment: .bottom)
