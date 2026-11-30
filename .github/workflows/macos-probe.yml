@@ -1,0 +1,22 @@
+name: macos-probe
+run-name: macOS runner probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+# Diagnostic only: which macOS labels actually get a runner for this account right
+# now. Two tiny jobs, no build work, so it answers the queue question cheaply.
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 10
+    steps:
+      - name: Report the runner
+        run: |
+          echo "label=${{ matrix.runner }}"
+          sw_vers
+          uname -m
