@@ -467,8 +467,8 @@ struct HumpArea: Shape {
             path.addLine(to: CGPoint(x: x, y: baseline - height * hill * vary * taper))
             x += 1
         }
-        path.addLine(to: CGPoint(x: width, y: baseline + 1))
-        path.addLine(to: CGPoint(x: 0, y: baseline + 1))
+        path.addLine(to: CGPoint(x: width, y: baseline + 4))
+        path.addLine(to: CGPoint(x: 0, y: baseline + 4))
         path.closeSubpath()
         return path
     }
@@ -531,15 +531,20 @@ struct Scrubber: View {
                     Capsule().fill(Color.white.opacity(0.30))
                         .frame(width: max(0, width - x), height: 5)
                         .offset(x: x, y: mid - 2.5)
-                    // Played part: a solid rounded bar with soft hills on top that ease flat when paused.
-                    Capsule().fill(Color.white.opacity(0.92))
-                        .frame(width: max(bar, x), height: bar)
-                        .offset(y: mid - bar / 2)
-                    HumpArea(phase: phase, height: isPlaying ? (active ? 15 : 13) : 0, baseline: 8)
-                        .fill(Color.white.opacity(0.92))
-                        .frame(width: max(1, x), height: 8)
-                        .offset(y: mid - bar / 2 - 8 + 1)
-                        .animation(.easeInOut(duration: 0.45), value: isPlaying)
+                    // Played part: one solid shape. The bar and the hills are drawn opaque and
+                    // faded together as a group, so no seam shows where they overlap.
+                    ZStack(alignment: .topLeading) {
+                        Capsule().fill(Color.white)
+                            .frame(width: max(bar, x), height: bar)
+                            .offset(y: mid - bar / 2)
+                        HumpArea(phase: phase, height: isPlaying ? (active ? 15 : 13) : 0, baseline: 8)
+                            .fill(Color.white)
+                            .frame(width: max(1, x), height: 8)
+                            .offset(y: mid - bar / 2 - 8 + 1)
+                            .animation(.easeInOut(duration: 0.45), value: isPlaying)
+                    }
+                    .compositingGroup()
+                    .opacity(0.92)
                     Circle()
                         .fill(Color.white)
                         .frame(width: active ? 22 : 19, height: active ? 22 : 19)
