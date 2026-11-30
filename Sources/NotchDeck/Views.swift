@@ -445,7 +445,7 @@ struct SmoothArea: View {
 struct HumpArea: Shape {
     var phase: Double
     var height: CGFloat
-    var wavelength: CGFloat = 104
+    var wavelength: CGFloat = 140
     /// Where the flat bar's top edge sits inside `rect`.
     var baseline: CGFloat
 
@@ -524,7 +524,7 @@ struct Scrubber: View {
                 let shown = dragging ?? progress
                 let x = width * CGFloat(min(1, max(0, shown)))
                 let active = hovering || dragging != nil
-                let bar: CGFloat = 10
+                let bar: CGFloat = 9
                 let mid: CGFloat = 20
                 ZStack(alignment: .topLeading) {
                     // Remaining part of the track: a thinner, translucent rounded bar.
