@@ -524,7 +524,7 @@ struct Scrubber: View {
                 let shown = dragging ?? progress
                 let x = width * CGFloat(min(1, max(0, shown)))
                 let active = hovering || dragging != nil
-                let bar: CGFloat = 9
+                let bar: CGFloat = 10
                 let mid: CGFloat = 20
                 ZStack(alignment: .topLeading) {
                     // Remaining part of the track: a thinner, translucent rounded bar.
@@ -535,7 +535,7 @@ struct Scrubber: View {
                     Capsule().fill(Color.white.opacity(0.92))
                         .frame(width: max(bar, x), height: bar)
                         .offset(y: mid - bar / 2)
-                    HumpArea(phase: phase, height: isPlaying ? (active ? 11 : 9) : 0, baseline: 8)
+                    HumpArea(phase: phase, height: isPlaying ? (active ? 15 : 13) : 0, baseline: 8)
                         .fill(Color.white.opacity(0.92))
                         .frame(width: max(1, x), height: 8)
                         .offset(y: mid - bar / 2 - 8 + 1)
