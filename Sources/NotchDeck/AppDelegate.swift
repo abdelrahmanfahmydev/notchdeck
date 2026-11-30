@@ -1,10 +1,13 @@
 import AppKit
 import NotchDeckCore
+import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var controller: NotchPanelController?
     private var metrics: MetricsService?
     private var media: MediaService?
+    private var statusItem: NSStatusItem?
+    private var loginItem: NSMenuItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let store = StateStore(url: StateStore.defaultURL())
@@ -42,14 +45,63 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let media = MediaService()
         self.media = media
         controller.mediaService = media
+        var mediaUpdates = 0
+        var emptyUpdates = 0
         media.start { playing in
-            DispatchQueue.main.async { model.apply(nowPlaying: playing) }
+            DispatchQueue.main.async {
+                model.apply(nowPlaying: playing)
+                if debug {
+                    // Counts and state only. Never logs the track, artist or artwork.
+                    mediaUpdates += 1
+                    if playing.isEmpty { emptyUpdates += 1 }
+                    if mediaUpdates <= 3 || mediaUpdates % 20 == 0 {
+                        FileHandle.standardError.write(Data("media updates=\(mediaUpdates) empty=\(emptyUpdates) latestEmpty=\(playing.isEmpty) playing=\(playing.isPlaying) appleScriptOptIn=\(MediaService.appleScriptOptIn)\n".utf8))
+                    }
+                }
+            }
         }
+        if model.state.showMenuBarFallback { installStatusItem() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
         metrics?.stop()
         media?.stop()
         controller?.model.flush()
+    }
+
+    // MARK: - Settings menu (opt-in launch at login, nothing enabled automatically)
+
+    private func installStatusItem() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "rectangle.topthird.inset.filled", accessibilityDescription: "NotchDeck")
+        let menu = NSMenu()
+        let login = NSMenuItem(title: "Launch at login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+        login.target = self
+        if #available(macOS 13.0, *) {
+            login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        } else {
+            login.isEnabled = false
+            login.title = "Launch at login (needs macOS 13)"
+        }
+        menu.addItem(login)
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Quit NotchDeck", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        item.menu = menu
+        statusItem = item
+        loginItem = login
+    }
+
+    @objc private func toggleLaunchAtLogin() {
+        guard #available(macOS 13.0, *) else { return }
+        do {
+            if SMAppService.mainApp.status == .enabled {
+                try SMAppService.mainApp.unregister()
+            } else {
+                try SMAppService.mainApp.register()
+            }
+        } catch {
+            NSSound.beep()
+        }
+        loginItem?.state = SMAppService.mainApp.status == .enabled ? .on : .off
     }
 }
