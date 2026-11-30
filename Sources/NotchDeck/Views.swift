@@ -9,6 +9,7 @@ struct DeckActions {
     var select: (DeckState.Tab) -> Void
     var media: (MediaCommand) -> Void
     var refreshMedia: () -> Void
+    var seek: (Double) -> Void
 }
 
 struct DeckRootView: View {
@@ -437,62 +438,52 @@ struct SmoothArea: View {
 
 // MARK: - Now playing
 
-/// A decorative wavy line. It is NOT an analysis of the audio: it only animates while the
-/// track is playing, and the bright part marks how far through the track we are.
-struct WavyLine: Shape {
-    var phase: Double
-    var amplitude: CGFloat
-    var wavelength: CGFloat = 18
-
-    var animatableData: Double {
-        get { phase }
-        set { phase = newValue }
-    }
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let midY = rect.midY
-        var x: CGFloat = 0
-        path.move(to: CGPoint(x: 0, y: midY + sin(CGFloat(phase)) * amplitude))
-        while x <= rect.width {
-            let y = midY + sin(x / wavelength * 2 * .pi + CGFloat(phase)) * amplitude
-            path.addLine(to: CGPoint(x: x, y: y))
-            x += 1.5
-        }
-        return path
-    }
-}
-
-struct WaveProgress: View {
+/// Native-style scrubber: thin track that thickens on hover, with a thumb you can drag to seek.
+struct Scrubber: View {
     let progress: Double
-    let isPlaying: Bool
+    let duration: Double
+    let onSeek: (Double) -> Void
+
+    @State private var dragging: Double?
+    @State private var hovering = false
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
-            let phase = isPlaying ? context.date.timeIntervalSinceReferenceDate * 3.2 : 0
-            GeometryReader { geometry in
-                let x = geometry.size.width * CGFloat(progress)
-                ZStack(alignment: .leading) {
-                    Rectangle()
-                        .fill(Color.white.opacity(0.22))
-                        .frame(height: 2)
-                        .clipShape(Capsule())
-                        .frame(maxHeight: .infinity)
-                    WavyLine(phase: phase, amplitude: isPlaying ? 4.5 : 3)
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
-                        .mask(
-                            Rectangle().frame(width: max(0, x)).frame(maxWidth: .infinity, alignment: .leading)
-                        )
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: 10, height: 10)
-                        .shadow(color: .black.opacity(0.35), radius: 3)
-                        .offset(x: max(0, x - 5))
-                }
+        GeometryReader { geometry in
+            let width = max(1, geometry.size.width)
+            let shown = dragging ?? progress
+            let x = width * CGFloat(min(1, max(0, shown)))
+            let trackHeight: CGFloat = (hovering || dragging != nil) ? 7 : 4
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.22)).frame(height: trackHeight)
+                Capsule().fill(Color.white).frame(width: max(trackHeight, x), height: trackHeight)
+                Circle()
+                    .fill(Color.white)
+                    .frame(width: 12, height: 12)
+                    .shadow(color: .black.opacity(0.35), radius: 3)
+                    .opacity((hovering || dragging != nil) ? 1 : 0)
+                    .offset(x: max(0, x - 6))
             }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .onHover { hovering = $0 }
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .onChanged { value in
+                        dragging = Double(min(1, max(0, value.location.x / width)))
+                    }
+                    .onEnded { value in
+                        let fraction = Double(min(1, max(0, value.location.x / width)))
+                        dragging = nil
+                        if duration > 0 { onSeek(fraction * duration) }
+                    }
+            )
+            .animation(.easeOut(duration: 0.12), value: hovering)
         }
         .frame(height: 16)
+        .accessibilityElement(children: .ignore)
         .accessibilityIdentifier("TrackProgress")
+        .accessibilityLabel("Track position")
+        .accessibilityValue("\(Int(progress * 100)) percent")
     }
 }
 
@@ -521,7 +512,7 @@ struct NowPlayingTab: View {
 
                 Spacer(minLength: 2)
 
-                WaveProgress(progress: playing.progress, isPlaying: playing.isPlaying)
+                Scrubber(progress: playing.progress, duration: playing.duration, onSeek: actions.seek)
 
                 HStack {
                     Text(Format.clock(playing.elapsed))

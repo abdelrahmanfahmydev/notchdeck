@@ -34,12 +34,13 @@ final class MediaService {
 
     private var onUpdate: ((NowPlaying) -> Void)?
     private var started = false
+    private var last: NowPlaying?
     private let demo = ProcessInfo.processInfo.environment["NOTCHDECK_DEMO"] == "1"
 
     func start(onUpdate: @escaping (NowPlaying) -> Void) {
         self.onUpdate = onUpdate
         if demo {
-            onUpdate(NowPlaying(
+            let track = NowPlaying(
                 title: "Demo Track",
                 artist: "NotchDeck",
                 album: "CI",
@@ -48,7 +49,9 @@ final class MediaService {
                 duration: 180,
                 artwork: MediaService.demoArtwork(),
                 source: "demo"
-            ))
+            )
+            last = track
+            onUpdate(track)
             return
         }
         guard !started else { return }
@@ -60,6 +63,25 @@ final class MediaService {
         guard started else { return }
         started = false
         nd_media_stop()
+    }
+
+    /// Jump to a position. Demo mode just moves the demo clock; otherwise MediaRemote
+    /// is asked, with AppleScript for Music or Spotify when MediaRemote is not answering.
+    func seek(to seconds: Double) {
+        if demo {
+            if var track = last {
+                track.elapsed = seconds
+                last = track
+                onUpdate?(track)
+            }
+            return
+        }
+        nd_media_seek(seconds)
+        if let source = last?.source, source == "Music" || source == "Spotify" {
+            let script = "tell application \"\(source)\" to set player position to \(seconds)"
+            var error: NSDictionary?
+            _ = NSAppleScript(source: script)?.executeAndReturnError(&error)
+        }
     }
 
     func send(_ command: MediaCommand) {
@@ -78,6 +100,7 @@ final class MediaService {
             onUpdate?(NowPlaying(source: "none"))
             return
         }
+        last = playing
         onUpdate?(playing)
     }
 
@@ -87,6 +110,7 @@ final class MediaService {
             onUpdate?(NowPlaying(source: "none"))
             return
         }
+        last = playing
         onUpdate?(playing)
     }
 

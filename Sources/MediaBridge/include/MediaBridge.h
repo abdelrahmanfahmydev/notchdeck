@@ -13,6 +13,8 @@ void nd_media_start(nd_media_callback callback, void *context);
 void nd_media_stop(void);
 void nd_media_refresh(void);
 void nd_media_send(int command);
+/// Move playback to `seconds` (MediaRemote only; silently ignored if unavailable).
+void nd_media_seek(double seconds);
 
 #ifdef __cplusplus
 }

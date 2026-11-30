@@ -4,11 +4,13 @@
 
 typedef void (*MRGetNowPlayingInfo)(dispatch_queue_t, void (^)(CFDictionaryRef));
 typedef Boolean (*MRSendCommand)(int, id);
+typedef void (*MRSetElapsedTime)(double);
 typedef void (*MRRegisterForNotifications)(dispatch_queue_t);
 
 static void *mr_handle = NULL;
 static MRGetNowPlayingInfo mr_get = NULL;
 static MRSendCommand mr_send = NULL;
+static MRSetElapsedTime mr_seek = NULL;
 static MRRegisterForNotifications mr_register = NULL;
 static nd_media_callback g_callback = NULL;
 static void *g_context = NULL;
@@ -89,6 +91,7 @@ static void load_media_remote(void) {
     }
     mr_get = (MRGetNowPlayingInfo)dlsym(mr_handle, "MRMediaRemoteGetNowPlayingInfo");
     mr_send = (MRSendCommand)dlsym(mr_handle, "MRMediaRemoteSendCommand");
+    mr_seek = (MRSetElapsedTime)dlsym(mr_handle, "MRMediaRemoteSetElapsedTime");
     mr_register = (MRRegisterForNotifications)dlsym(mr_handle, "MRMediaRemoteRegisterForNowPlayingNotifications");
 }
 
@@ -140,6 +143,14 @@ void nd_media_send(int command) {
     load_media_remote();
     if (mr_send != NULL) {
         mr_send(command, nil);
+        refresh_now();
+    }
+}
+
+void nd_media_seek(double seconds) {
+    load_media_remote();
+    if (mr_seek != NULL) {
+        mr_seek(seconds);
         refresh_now();
     }
 }
