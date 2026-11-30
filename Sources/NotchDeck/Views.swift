@@ -481,19 +481,29 @@ struct Scrubber: View {
                 let shown = dragging ?? progress
                 let x = width * CGFloat(min(1, max(0, shown)))
                 let active = hovering || dragging != nil
+                let barHeight: CGFloat = active ? 10 : 7
                 ZStack(alignment: .leading) {
-                    // Remaining part of the track: a flat line.
-                    Capsule().fill(Color.white.opacity(0.22)).frame(height: 3)
-                    // Played part: a decorative wave that settles flat when paused.
-                    WavyLine(phase: phase, amplitude: isPlaying ? (active ? 4.5 : 3.5) : 0)
-                        .stroke(Color.white, style: StrokeStyle(lineWidth: active ? 3.2 : 2.6, lineCap: .round, lineJoin: .round))
-                        .mask(Rectangle().frame(width: max(0, x)).frame(maxWidth: .infinity, alignment: .leading))
+                    // Track: soft translucent capsule, like the Music app progress bar.
+                    Capsule().fill(Color.white.opacity(0.22)).frame(height: barHeight)
+                    // Played part: solid capsule with a decorative travelling wave sheen
+                    // inside it. The sheen is motion only, not audio analysis.
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(LinearGradient(colors: [Color.white.opacity(0.95), Color.white.opacity(0.78)], startPoint: .leading, endPoint: .trailing))
+                        WavyLine(phase: phase, amplitude: isPlaying ? barHeight * 0.28 : 0)
+                            .stroke(Color.black.opacity(0.22), style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                            .frame(width: max(0, x))
+                            .opacity(isPlaying ? 1 : 0)
+                    }
+                    .frame(width: max(barHeight, x), height: barHeight)
+                    .clipShape(Capsule())
+                    .animation(.easeOut(duration: 0.15), value: barHeight)
                     Circle()
                         .fill(Color.white)
-                        .frame(width: active ? 13 : 9, height: active ? 13 : 9)
-                        .shadow(color: .black.opacity(0.35), radius: 3)
-                        .offset(x: max(0, x - (active ? 6.5 : 4.5)))
+                        .frame(width: active ? 16 : 0, height: active ? 16 : 0)
+                        .shadow(color: .black.opacity(0.3), radius: 3)
+                        .offset(x: max(0, x - 8))
                 }
+                .animation(.spring(response: 0.25, dampingFraction: 0.8), value: active)
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
                 .onHover { hovering = $0 }
@@ -530,11 +540,14 @@ struct NowPlayingTab: View {
         return HStack(spacing: 18) {
             artwork(for: playing)
             VStack(alignment: .leading, spacing: 4) {
-                Text(playing.isEmpty ? "Nothing playing" : playing.title)
-                    .font(.system(size: 18, weight: .bold, design: .rounded))
-                    .foregroundColor(.white)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("TrackTitle")
+                HStack(spacing: 8) {
+                    Text(playing.isEmpty ? "Nothing playing" : playing.title)
+                        .font(.system(size: 18, weight: .bold, design: .rounded))
+                        .foregroundColor(.white)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("TrackTitle")
+                    if !playing.isEmpty { PlayingBars(isPlaying: playing.isPlaying) }
+                }
                 Text(playing.isEmpty ? "Nothing is reporting playback yet" : playing.artist)
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundColor(.white.opacity(0.65))
@@ -645,5 +658,24 @@ struct NowPlayingTab: View {
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
         .accessibilityLabel(label)
+    }
+}
+
+/// Small "now playing" bars like the Music app shows next to the current track.
+/// Decorative motion driven by the clock, NOT by the audio signal.
+struct PlayingBars: View {
+    let isPlaying: Bool
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !isPlaying)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            HStack(alignment: .bottom, spacing: 2) {
+                ForEach(0..<4, id: \.self) { i in
+                    let h: CGFloat = isPlaying ? 4 + 8 * CGFloat(0.5 + 0.5 * sin(t * (4.0 + Double(i) * 1.3) + Double(i) * 1.7)) : 3
+                    Capsule().fill(Color.white.opacity(0.85)).frame(width: 2.5, height: h)
+                }
+            }
+            .frame(height: 13, alignment: .bottom)
+        }
+        .accessibilityHidden(true)
     }
 }
