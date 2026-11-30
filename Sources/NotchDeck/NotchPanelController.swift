@@ -146,7 +146,12 @@ final class NotchPanelController {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12, execute: work)
     }
 
+    /// Test mode only (NOTCHDECK_PIN=1): hover and outside clicks do not auto-collapse, so a
+    /// driver without a real pointer sees a stable expanded panel. The close button still works.
+    private let pinned = ProcessInfo.processInfo.environment["NOTCHDECK_PIN"] == "1"
+
     private func scheduleCollapse() {
+        if pinned { return }
         expandWork?.cancel()
         guard model.state.isExpanded else { return }
         let work = DispatchWorkItem { [weak self] in
