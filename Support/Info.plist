@@ -12,5 +12,7 @@
   <key>LSMinimumSystemVersion</key><string>12.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+	<key>NSAppleEventsUsageDescription</key>
+	<string>NotchDeck reads what Music and Spotify are playing and sends them play, pause, skip and seek. It only asks after you press Allow in the panel.</string>
 </dict>
 </plist>
