@@ -1,5 +1,11 @@
 // swift-tools-version:5.9
+import Foundation
 import PackageDescription
+
+// SwiftPM evaluates this manifest from the package root; the linker runs from the
+// build directory, so the Rust static library needs an absolute search path.
+let rustLibPath = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+    .appendingPathComponent("rust/target/release").path
 
 let package = Package(
     name: "NotchDeck",
@@ -21,7 +27,7 @@ let package = Package(
         .executableTarget(
             name: "NotchDeck",
             dependencies: ["NotchDeckCore", "MediaBridge", "CMetrics"],
-            linkerSettings: [.unsafeFlags(["-Lrust/target/release"])]
+            linkerSettings: [.unsafeFlags(["-L" + rustLibPath])]
         ),
         .testTarget(name: "NotchDeckCoreTests", dependencies: ["NotchDeckCore"]),
     ]

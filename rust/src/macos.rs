@@ -9,6 +9,16 @@ use crate::rate::{busy_percentage, per_second, percentage};
 use std::ffi::CStr;
 use std::time::Instant;
 
+extern "C" {
+    /// libc does not bind this one, so it is declared directly. mach_host_self()
+    /// is in libSystem, which every macOS binary links against.
+    fn mach_host_self() -> libc::mach_port_t;
+}
+
+fn host_port() -> libc::mach_port_t {
+    unsafe { mach_host_self() }
+}
+
 pub struct Sampler {
     started: Instant,
     last: Option<Counters>,
@@ -129,7 +139,7 @@ fn cpu_ticks() -> Option<[u64; 4]> {
         / std::mem::size_of::<libc::integer_t>()) as libc::mach_msg_type_number_t;
     let result = unsafe {
         libc::host_statistics64(
-            libc::mach_host_self(),
+            host_port(),
             libc::HOST_CPU_LOAD_INFO,
             &mut info as *mut libc::host_cpu_load_info_data_t as libc::host_info64_t,
             &mut count,
@@ -154,7 +164,7 @@ fn memory() -> Memory {
         / std::mem::size_of::<libc::integer_t>()) as libc::mach_msg_type_number_t;
     let result = unsafe {
         libc::host_statistics64(
-            libc::mach_host_self(),
+            host_port(),
             libc::HOST_VM_INFO64,
             &mut stats as *mut libc::vm_statistics64_data_t as libc::host_info64_t,
             &mut count,
