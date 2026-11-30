@@ -1,0 +1,56 @@
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rust:
+    name: rust sampler
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Show toolchain
+        run: cargo --version && rustc --version && swift --version
+      - name: Test the sampler
+        run: cargo test --manifest-path rust/Cargo.toml -- --nocapture
+      - name: Build the release static library
+        run: bash scripts/build-rust.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rust-metrics-lib
+          path: rust/target/release/libnotchdeck_metrics.a
+          retention-days: 7
+
+  swift:
+    name: swift package and app
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the Rust sampler first
+        run: bash scripts/build-rust.sh
+      - name: Build the package
+        run: swift build -c release
+      - name: Run the unit tests
+        run: swift test --parallel
+      - name: Assemble NotchDeck.app
+        run: bash scripts/build-app.sh "$PWD/build/NotchDeck.app"
+      - name: Check the bundle
+        run: |
+          test -x build/NotchDeck.app/Contents/MacOS/NotchDeck
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' build/NotchDeck.app/Contents/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' build/NotchDeck.app/Contents/Info.plist
+          codesign --verify --deep --strict build/NotchDeck.app || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NotchDeck-app
+          path: build/NotchDeck.app
+          retention-days: 14

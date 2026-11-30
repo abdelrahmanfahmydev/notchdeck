@@ -1,0 +1,88 @@
+name: ui-tests
+run-name: NotchDeck UI test
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deck:
+    name: drive the real app on a macOS runner
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check out the pinned ui-test-actions revision
+        uses: actions/checkout@v4
+        with:
+          repository: ui-test-actions/ui-test-actions
+          ref: v4.4.2
+          path: vendor/ui-test-actions
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the app
+        run: bash scripts/build-app.sh "$PWD/build/NotchDeck.app"
+      - name: Mint a fresh session token
+        run: |
+          python - <<'PY'
+          import hashlib, os, pathlib, secrets
+          tmp = pathlib.Path(os.environ["RUNNER_TEMP"])
+          token = secrets.token_hex(32)
+          (tmp / "ui.token").write_text(token)
+          (tmp / "ui.token.sha256").write_text(hashlib.sha256(token.encode()).hexdigest())
+          os.chmod(tmp / "ui.token", 0o600)
+          PY
+          echo "UI_TOKEN_SHA256=$(cat "$RUNNER_TEMP/ui.token.sha256")" >> "$GITHUB_ENV"
+      - name: Start the unattended client
+        run: |
+          mkdir -p evidence
+          python client/drive_deck.py \
+            --wait-connection "$RUNNER_TEMP/ui-session-*/connection.json" \
+            --token-file "$RUNNER_TEMP/ui.token" \
+            --evidence evidence > evidence/client.log 2>&1 &
+          echo $! > evidence/client.pid
+      - name: Open the live UI session around the app
+        uses: ui-test-actions/ui-test-actions@v4.4.2
+        with:
+          target: macos
+          token-sha256: ${{ env.UI_TOKEN_SHA256 }}
+          duration-minutes: '8'
+          file-exchange: '1'
+          launch: |
+            NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
+              "$PWD/build/NotchDeck.app/Contents/MacOS/NotchDeck" > deck.log 2>&1 &
+          ready: test -f deck-ready || { cat deck.log >&2; false; }
+      - name: Assert the client result
+        if: always()
+        run: |
+          pid=$(cat evidence/client.pid)
+          for _ in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          cat evidence/client.log || true
+          test -f evidence/summary.json
+          python -c "import json,sys; d=json.load(open('evidence/summary.json')); sys.exit(0 if d.get('ok') else 1)"
+      - name: Check the state file was written by the running app
+        if: always()
+        run: |
+          state="$HOME/Library/Application Support/NotchDeck/state.json"
+          test -f "$state"
+          cat "$state"
+          python - "$state" <<'PY'
+          import json, sys
+          state = json.load(open(sys.argv[1]))
+          assert state["selectedTab"] == "nowPlaying", state
+          assert "lastSavedAt" in state, state
+          print("state.json persisted the tab the UI test selected")
+          PY
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-evidence
+          path: evidence/
+          if-no-files-found: warn
+          retention-days: 7

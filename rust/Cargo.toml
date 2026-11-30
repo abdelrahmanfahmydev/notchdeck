@@ -1,0 +1,17 @@
+[package]
+name = "notchdeck_metrics"
+version = "0.1.0"
+edition = "2021"
+description = "Native macOS system metrics sampler for NotchDeck, exposed over a small C ABI"
+license = "MIT"
+
+[lib]
+crate-type = ["staticlib", "cdylib"]
+
+[dependencies]
+libc = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"

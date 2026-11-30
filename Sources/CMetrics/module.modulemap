@@ -1,0 +1,5 @@
+module CMetrics {
+    header "notchdeck_metrics.h"
+    link "notchdeck_metrics"
+    export *
+}
