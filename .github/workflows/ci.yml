@@ -6,11 +6,13 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# One macOS job instead of two: the hosted macOS pool is scarce, so a single job that
+# runs the Rust tests and the Swift build/test/assembly gets a runner sooner.
 jobs:
-  rust:
-    name: rust sampler
+  build:
+    name: rust + swift on macOS
     runs-on: macos-15
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,23 +21,7 @@ jobs:
         run: cargo --version && rustc --version && swift --version
       - name: Test the sampler
         run: cargo test --manifest-path rust/Cargo.toml -- --nocapture
-      - name: Build the release static library
-        run: bash scripts/build-rust.sh
-      - uses: actions/upload-artifact@v4
-        with:
-          name: rust-metrics-lib
-          path: rust/target/release/libnotchdeck_metrics.a
-          retention-days: 7
-
-  swift:
-    name: swift package and app
-    runs-on: macos-15
-    timeout-minutes: 35
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: Build the Rust sampler first
+      - name: Build the Rust static library
         run: bash scripts/build-rust.sh
       - name: Build the package
         run: swift build -c release
