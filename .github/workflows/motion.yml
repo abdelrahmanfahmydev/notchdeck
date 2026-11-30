@@ -12,8 +12,8 @@ permissions:
 # It is not a real player and not audio analysis.
 jobs:
   record:
-    name: motion recording (arm64)
-    runs-on: macos-15
+    name: motion recording (x64)
+    runs-on: macos-15-intel
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +47,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: motion-demo-arm64
+          name: motion-demo-x64
           path: rec/
           retention-days: 14
