@@ -534,21 +534,18 @@ struct Scrubber: View {
                     // Played part: one solid shape. The bar and the hills are drawn opaque and
                     // faded together as a group, so no seam shows where they overlap.
                     ZStack(alignment: .topLeading) {
-                        Capsule().fill(Color.white)
+                        Capsule().fill(Color(white: 0.95))
                             .frame(width: max(bar, x), height: bar)
                             .offset(y: mid - bar / 2)
                         HumpArea(phase: phase, height: isPlaying ? (active ? 15 : 13) : 0, baseline: 8)
-                            .fill(Color.white)
+                            .fill(Color(white: 0.95))
                             .frame(width: max(1, x), height: 8)
                             .offset(y: mid - bar / 2 - 8 + 1)
                             .animation(.easeInOut(duration: 0.45), value: isPlaying)
                     }
-                    .compositingGroup()
-                    .opacity(0.92)
                     Circle()
                         .fill(Color.white)
                         .frame(width: active ? 22 : 19, height: active ? 22 : 19)
-                        .shadow(color: .black.opacity(0.25), radius: 3)
                         .offset(x: x - (active ? 11 : 9.5), y: mid - (active ? 11 : 9.5))
                 }
                 .frame(width: width, height: 40, alignment: .topLeading)
