@@ -58,6 +58,7 @@ jobs:
         uses: ui-test-actions/ui-test-actions@v4.4.2
         with:
           target: macos
+          transport: local
           token-sha256: ${{ env.UI_TOKEN_SHA256 }}
           duration-minutes: '8'
           file-exchange: '1'
