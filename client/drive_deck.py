@@ -125,6 +125,20 @@ def main() -> int:
         summary["steps"]["media_source"] = value_of(playing, "MediaSource")
         (evidence / "now-playing.png").write_bytes(ui.screenshot())
 
+        # Seek check (demo player, so this proves the scrubber reacts, not real playback).
+        # A click in the middle of the 3:00 demo track should move the clock to 1:30.
+        try:
+            summary["steps"]["seek_click"] = click_first(ui, [
+                {"accessibility_id": "TrackProgress"},
+                {"label": "Track position"},
+            ])
+            wait_for_text(ui, "1:30", timeout_ms=4000)
+            summary["steps"]["seek_moved_to_1_30"] = True
+            (evidence / "after-seek.png").write_bytes(ui.screenshot())
+        except Exception as exc:  # noqa: BLE001 - diagnostic, recorded not fatal
+            summary["steps"]["seek_moved_to_1_30"] = False
+            summary["steps"]["seek_error"] = str(exc)[:300]
+
         summary["steps"]["transport_click"] = click_first(ui, [
             {"accessibility_id": "MediaToggle"},
             {"label": "Pause"},
