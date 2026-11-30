@@ -16,6 +16,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             model.setExpanded(true)
         }
         controller.show()
+        if environment["NOTCHDECK_REGULAR"] == "1" {
+            // Test mode only: the UI driver reads the frontmost app's accessibility tree,
+            // and the non-activating panel never makes the app frontmost on its own.
+            NSApp.activate(ignoringOtherApps: true)
+        }
         if let readyFile = environment["NOTCHDECK_READY_FILE"], !readyFile.isEmpty {
             FileManager.default.createFile(atPath: readyFile, contents: Data())
         }
