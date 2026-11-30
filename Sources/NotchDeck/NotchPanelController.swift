@@ -23,7 +23,7 @@ final class NotchPanelController {
     private var monitors: [Any] = []
 
     private let collapsedHeight: CGFloat = 30
-    private let expandedSize = CGSize(width: 560, height: 268)
+    private let expandedSize = CGSize(width: 560, height: 196)
 
     init(model: AppModel) {
         self.model = model

@@ -20,9 +20,9 @@ struct DeckRootView: View {
         let model = viewModel.model
         return Group {
             if model.state.isExpanded {
-                ExpandedDeck(model: model, actions: actions)
+                ExpandedDeck(model: model, revision: viewModel.tick, actions: actions)
             } else {
-                CollapsedDeck(model: model, actions: actions)
+                CollapsedDeck(model: model, revision: viewModel.tick, actions: actions)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -33,6 +33,9 @@ struct DeckRootView: View {
 
 struct CollapsedDeck: View {
     let model: AppModel
+    /// Bumped on every model change. AppModel is a class, so without a changing value
+    /// SwiftUI sees identical inputs and skips re-evaluating this view.
+    let revision: UInt64
     let actions: DeckActions
 
     private var cpu: String {
@@ -80,6 +83,9 @@ struct CollapsedDeck: View {
 
 struct ExpandedDeck: View {
     let model: AppModel
+    /// Bumped on every model change. AppModel is a class, so without a changing value
+    /// SwiftUI sees identical inputs and skips re-evaluating this view.
+    let revision: UInt64
     let actions: DeckActions
 
     var body: some View {
@@ -138,9 +144,9 @@ struct ExpandedDeck: View {
     private var content: some View {
         switch model.state.selectedTab {
         case .system:
-            SystemTab(model: model)
+            SystemTab(model: model, revision: revision)
         case .nowPlaying:
-            NowPlayingTab(model: model, actions: actions)
+            NowPlayingTab(model: model, revision: revision, actions: actions)
         }
     }
 }
@@ -174,6 +180,9 @@ struct TabButton: View {
 
 struct SystemTab: View {
     let model: AppModel
+    /// Bumped on every model change. AppModel is a class, so without a changing value
+    /// SwiftUI sees identical inputs and skips re-evaluating this view.
+    let revision: UInt64
 
     var body: some View {
         let snapshot = model.snapshot
@@ -282,6 +291,9 @@ struct SparklineView: View {
 
 struct NowPlayingTab: View {
     let model: AppModel
+    /// Bumped on every model change. AppModel is a class, so without a changing value
+    /// SwiftUI sees identical inputs and skips re-evaluating this view.
+    let revision: UInt64
     let actions: DeckActions
 
     var body: some View {

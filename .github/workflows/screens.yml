@@ -34,6 +34,14 @@ jobs:
           mkdir -p shots
           sw_vers > shots/env.txt; uname -m >> shots/env.txt
           system_profiler SPDisplaysDataType 2>/dev/null | head -30 >> shots/env.txt || true
+          python3 - <<'PY2'
+          import struct
+          w,h=64,64
+          open('/tmp/bg.ppm','wb').write(b'P6 %d %d 255\n'%(w,h)+bytes([205,214,226])*(w*h))
+          PY2
+          sips -s format png /tmp/bg.ppm --out "$PWD/bg.png" >/dev/null 2>&1 || true
+          osascript -e "tell application \"System Events\" to tell every desktop to set picture to \"$PWD/bg.png\"" >> shots/env.txt 2>&1 || true
+          sleep 2
           screencapture -x shots/00-before-launch.png || echo "screencapture failed" >> shots/env.txt
           NOTCHDECK_DEBUG=1 NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
             "$PWD/build/NotchDeck.app/Contents/MacOS/NotchDeck" > shots/deck.log 2>&1 &
@@ -47,6 +55,7 @@ jobs:
           screencapture -x shots/03-expanded-20s.png
           echo '--- deck.log ---' >> shots/env.txt; tail -n 8 shots/deck.log >> shots/env.txt; wc -l shots/deck.log >> shots/env.txt
           osascript -e 'tell application "System Events" to get name of every process whose background only is false' >> shots/env.txt 2>&1 || true
+          for f in 01-expanded 03-expanded-20s; do sips -c 260 1000 --cropOffset 0 460 shots/$f.png --out shots/crop-$f.png >/dev/null 2>&1 || true; done
           ls -la shots
       - uses: actions/upload-artifact@v4
         if: always()
