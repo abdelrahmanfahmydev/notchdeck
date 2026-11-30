@@ -49,26 +49,35 @@ struct CollapsedDeck: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Circle()
-                .fill(Color.green.opacity(0.85))
-                .frame(width: 6, height: 6)
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.16), lineWidth: 2)
+                Circle()
+                    .trim(from: 0, to: CGFloat(min(1, max(0.02, (model.snapshot?.cpu.busy ?? 0) / 100))))
+                    .stroke(
+                        LinearGradient(colors: Palette.cpu, startPoint: .topLeading, endPoint: .bottomTrailing),
+                        style: StrokeStyle(lineWidth: 2, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+            }
+            .frame(width: 12, height: 12)
             Text(cpu)
-                .font(.system(size: 11, weight: .semibold).monospacedDigit())
-                .foregroundColor(.white.opacity(0.92))
+                .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundColor(.white)
                 .accessibilityIdentifier("CollapsedCPU")
             Rectangle()
                 .fill(Color.white.opacity(0.18))
                 .frame(width: 1, height: 12)
             Image(systemName: glyph)
-                .font(.system(size: 10, weight: .semibold))
-                .foregroundColor(.white.opacity(0.75))
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(model.nowPlaying.isPlaying ? Palette.network[0] : .white.opacity(0.7))
         }
         .padding(.horizontal, 12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(
             Capsule(style: .continuous)
-                .fill(Color.black.opacity(0.82))
-                .overlay(Capsule(style: .continuous).stroke(Color.white.opacity(0.10), lineWidth: 0.5))
+                .fill(LinearGradient(colors: [Color(red: 0.10, green: 0.11, blue: 0.16), Color.black],
+                                     startPoint: .top, endPoint: .bottom))
+                .overlay(Capsule(style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6))
         )
         .contentShape(Capsule())
         .onTapGesture { actions.open() }
@@ -142,7 +151,7 @@ struct ExpandedDeck: View {
     private var backdrop: some View {
         ZStack {
             VisualEffectBlur()
-            Color.black.opacity(0.46)
+            Color.black.opacity(0.58)
             if let image = artworkImage {
                 Image(nsImage: image)
                     .resizable()
@@ -154,7 +163,8 @@ struct ExpandedDeck: View {
                 LinearGradient(colors: [Color.black.opacity(0.10), Color.black.opacity(0.50)],
                                startPoint: .top, endPoint: .bottom)
             } else {
-                LinearGradient(colors: [Color(red: 0.20, green: 0.24, blue: 0.40).opacity(0.35), Color.clear],
+                LinearGradient(colors: [Color(red: 0.20, green: 0.28, blue: 0.62).opacity(0.55),
+                                        Color(red: 0.42, green: 0.18, blue: 0.55).opacity(0.30)],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
