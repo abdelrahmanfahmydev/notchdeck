@@ -8,8 +8,16 @@ permissions:
   contents: read
 jobs:
   deck:
-    name: drive the real app on a macOS runner
-    runs-on: macos-15
+    name: drive the real app on macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+          - runner: macos-15
+            arch: arm64
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
@@ -82,7 +90,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ui-evidence
+          name: ui-evidence-${{ matrix.arch }}
           path: evidence/
           if-no-files-found: warn
           retention-days: 7
