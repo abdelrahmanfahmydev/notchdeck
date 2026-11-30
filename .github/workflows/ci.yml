@@ -6,19 +6,29 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-# One macOS job instead of two: the hosted macOS pool is scarce, so a single job that
-# runs the Rust tests and the Swift build/test/assembly gets a runner sooner.
+# Two legs, same steps: macos-15-intel (x64) gets a hosted runner promptly, so the build
+# and tests report quickly; macos-15 (arm64) is the native check for an Apple Silicon Mac
+# and starts when the arm64 pool has room. fail-fast is off so one leg never hides the
+# other's result.
 jobs:
   build:
-    name: rust + swift on macOS
-    runs-on: macos-15
+    name: rust + swift on macOS (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+          - runner: macos-15
+            arch: arm64
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - name: Show toolchain
-        run: cargo --version && rustc --version && swift --version
+        run: cargo --version && rustc --version && swift --version && uname -m
       - name: Test the sampler
         run: cargo test --manifest-path rust/Cargo.toml -- --nocapture
       - name: Build the Rust static library
@@ -37,6 +47,6 @@ jobs:
           codesign --verify --deep --strict build/NotchDeck.app || true
       - uses: actions/upload-artifact@v4
         with:
-          name: NotchDeck-app
+          name: NotchDeck-app-${{ matrix.arch }}
           path: build/NotchDeck.app
           retention-days: 14
