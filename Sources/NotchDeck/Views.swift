@@ -184,6 +184,13 @@ struct SystemTab: View {
     /// SwiftUI sees identical inputs and skips re-evaluating this view.
     let revision: UInt64
 
+    /// Host name without the domain, capped so a long machine name cannot crowd the footer.
+    static func shortHost(_ host: String) -> String {
+        let first = host.split(separator: ".").first.map(String.init) ?? host
+        if first.isEmpty { return "mac" }
+        return first.count > 18 ? String(first.prefix(17)) + "…" : first
+    }
+
     var body: some View {
         let snapshot = model.snapshot
         return HStack(spacing: 10) {
@@ -225,10 +232,12 @@ struct SystemTab: View {
         .padding(.bottom, 28)
         .overlay(alignment: .bottomLeading) {
             if let snapshot {
-                Text("\(snapshot.host.isEmpty ? "mac" : snapshot.host) · \(snapshot.cores) cores · up \(Format.uptime(snapshot.uptimeSeconds)) · load \(Format.load(snapshot.load.one))")
+                Text("\(Self.shortHost(snapshot.host)) · \(snapshot.cores) cores · up \(Format.uptime(snapshot.uptimeSeconds)) · load \(Format.load(snapshot.load.one))")
                     .font(.system(size: 9))
                     .foregroundColor(.white.opacity(0.35))
-                    .padding(.leading, 14)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                    .padding(.horizontal, 14)
                     .padding(.bottom, 8)
                     .accessibilityIdentifier("SystemFooter")
             }
