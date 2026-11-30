@@ -35,7 +35,7 @@ jobs:
           sw_vers > shots/env.txt; uname -m >> shots/env.txt
           system_profiler SPDisplaysDataType 2>/dev/null | head -30 >> shots/env.txt || true
           screencapture -x shots/00-before-launch.png || echo "screencapture failed" >> shots/env.txt
-          NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
+          NOTCHDECK_DEBUG=1 NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
             "$PWD/build/NotchDeck.app/Contents/MacOS/NotchDeck" > shots/deck.log 2>&1 &
           for _ in $(seq 1 60); do test -f deck-ready && break; sleep 1; done
           test -f deck-ready && echo "ready file seen" >> shots/env.txt || echo "no ready file" >> shots/env.txt
@@ -43,6 +43,10 @@ jobs:
           screencapture -x shots/01-expanded.png
           sleep 6
           screencapture -x shots/02-expanded-later.png
+          sleep 10
+          screencapture -x shots/03-expanded-20s.png
+          echo '--- deck.log ---' >> shots/env.txt; tail -n 8 shots/deck.log >> shots/env.txt; wc -l shots/deck.log >> shots/env.txt
+          osascript -e 'tell application "System Events" to get name of every process whose background only is false' >> shots/env.txt 2>&1 || true
           ls -la shots
       - uses: actions/upload-artifact@v4
         if: always()

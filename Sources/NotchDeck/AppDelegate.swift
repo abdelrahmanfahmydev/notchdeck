@@ -22,8 +22,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let metrics = MetricsService()
         self.metrics = metrics
+        let debug = environment["NOTCHDECK_DEBUG"] == "1"
+        var delivered = 0
         metrics.start(interval: model.state.sampleInterval) { snapshot in
-            DispatchQueue.main.async { model.apply(snapshot: snapshot) }
+            DispatchQueue.main.async {
+                model.apply(snapshot: snapshot)
+                delivered += 1
+                if debug {
+                    FileHandle.standardError.write(Data("sample \(delivered) cpu=\(snapshot.cpu.busy) activation=\(NSApp.activationPolicy().rawValue)\n".utf8))
+                }
+            }
         }
 
         let media = MediaService()
