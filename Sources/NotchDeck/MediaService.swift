@@ -57,9 +57,33 @@ final class MediaService {
         guard !started else { return }
         started = true
         nd_media_start(mediaTrampoline, Unmanaged.passUnretained(self).toOpaque())
+        startPolling()
+    }
+
+    private var pollTimer: Timer?
+
+    /// Called when the user presses "Allow Music and Spotify". Remembers the choice and
+    /// reads once; macOS shows its own one-time Automation prompt only now.
+    func allowPlayerControl() {
+        MediaService.appleScriptOptIn = true
+        refreshViaAppleScript()
+        startPolling()
+    }
+
+    /// Polls running Music or Spotify every 3 s, only after the user opted in, only while
+    /// MediaRemote is not already reporting a playing track.
+    func startPolling() {
+        guard MediaService.appleScriptOptIn, !demo, pollTimer == nil else { return }
+        pollTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+            guard let self, let last = self.last else { self.refreshViaAppleScript(); return }
+            if last.source == "MediaRemote" && last.isPlaying { return }
+            self.refreshViaAppleScript()
+        }
     }
 
     func stop() {
+        pollTimer?.invalidate()
+        pollTimer = nil
         guard started else { return }
         started = false
         nd_media_stop()
@@ -114,42 +138,52 @@ final class MediaService {
         onUpdate?(playing)
     }
 
+    /// Opt-in switch, stored by the user pressing "Allow Music and Spotify". Off by default,
+    /// so no Automation prompt can appear before the panel has explained it.
+    static var appleScriptOptIn: Bool {
+        get { UserDefaults.standard.bool(forKey: "NotchDeck.appleScriptOptIn") }
+        set { UserDefaults.standard.set(newValue, forKey: "NotchDeck.appleScriptOptIn") }
+    }
+
+    private static func isRunning(_ bundleID: String) -> Bool {
+        !NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).isEmpty
+    }
+
+    /// Asks only players that are already running, so it never launches Music or Spotify.
+    /// Never touches System Events.
     static func appleScriptNowPlaying() -> NowPlaying? {
-        let script = """
-        set output to ""
-        tell application "System Events"
-            if exists (process "Music") then
-                tell application "Music"
-                    if player state is playing then
-                        set output to "Music|" & name of current track & "|" & artist of current track & "|" & (player position as string) & "|" & (duration of current track as string)
-                    end if
-                end tell
-            end if
-            if output is "" and exists (process "Spotify") then
-                tell application "Spotify"
-                    if player state is playing then
-                        set output to "Spotify|" & name of current track & "|" & artist of current track & "|" & (player position as string) & "|" & (duration of current track as string)
-                    end if
-                end tell
-            end if
-        end tell
-        return output
-        """
+        var blocks: [String] = []
+        if isRunning("com.apple.Music") {
+            blocks.append("""
+            tell application "Music"
+                if player state is playing then return "Music|" & name of current track & "|" & artist of current track & "|" & (player position as string) & "|" & (duration of current track as string)
+            end tell
+            """)
+        }
+        if isRunning("com.spotify.client") {
+            blocks.append("""
+            tell application "Spotify"
+                if player state is playing then return "Spotify|" & name of current track & "|" & artist of current track & "|" & (player position as string) & "|" & ((duration of current track) / 1000 as string)
+            end tell
+            """)
+        }
+        if blocks.isEmpty { return nil }
+        let script = blocks.joined(separator: "\n") + "\nreturn \"\""
         var error: NSDictionary?
         guard let appleScript = NSAppleScript(source: script) else { return nil }
         let result = appleScript.executeAndReturnError(&error)
         guard error == nil, let text = result.stringValue, !text.isEmpty else { return nil }
-        let parts = text.components(separatedBy: "|")
-        guard parts.count >= 5 else { return nil }
+        let fields = text.components(separatedBy: "|")
+        guard fields.count >= 5 else { return nil }
         return NowPlaying(
-            title: parts[1],
-            artist: parts[2],
+            title: fields[1],
+            artist: fields[2],
             album: "",
             isPlaying: true,
-            elapsed: Double(parts[3]) ?? 0,
-            duration: Double(parts[4]) ?? 0,
+            elapsed: Double(fields[3]) ?? 0,
+            duration: Double(fields[4]) ?? 0,
             artwork: nil,
-            source: parts[0]
+            source: fields[0]
         )
     }
 }

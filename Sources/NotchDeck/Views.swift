@@ -10,6 +10,7 @@ struct DeckActions {
     var media: (MediaCommand) -> Void
     var refreshMedia: () -> Void
     var seek: (Double) -> Void
+    var allowPlayers: () -> Void
 }
 
 struct DeckRootView: View {
@@ -534,11 +535,34 @@ struct NowPlayingTab: View {
                     .foregroundColor(.white)
                     .lineLimit(1)
                     .accessibilityIdentifier("TrackTitle")
-                Text(playing.isEmpty ? "Start something in Music, Spotify or a browser" : playing.artist)
+                Text(playing.isEmpty ? "Nothing is reporting playback yet" : playing.artist)
                     .font(.system(size: 12, weight: .medium, design: .rounded))
                     .foregroundColor(.white.opacity(0.65))
                     .lineLimit(1)
                     .accessibilityIdentifier("TrackArtist")
+                if playing.isEmpty {
+                    if MediaService.appleScriptOptIn {
+                        Text("Reading Music and Spotify only. Other players are not available.")
+                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.5))
+                            .accessibilityIdentifier("PlayerHint")
+                    } else {
+                        Text("To show Music or Spotify, macOS will ask once to let NotchDeck control them. Nothing is requested until you press Allow.")
+                            .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                            .foregroundColor(.white.opacity(0.5))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityIdentifier("PlayerHint")
+                        Button(action: actions.allowPlayers) {
+                            Text("Allow Music and Spotify")
+                                .font(.system(size: 10, weight: .semibold, design: .rounded))
+                                .foregroundColor(.white)
+                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                .background(Capsule().fill(Color.white.opacity(0.2)))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("AllowPlayers")
+                    }
+                }
 
                 Spacer(minLength: 2)
 
