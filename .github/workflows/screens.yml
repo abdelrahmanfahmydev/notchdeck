@@ -1,0 +1,52 @@
+name: screens
+run-name: NotchDeck launch screenshots
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/screens.yml', 'Sources/**', 'scripts/**']
+permissions:
+  contents: read
+# Undriven launch screenshots: build the app, start it in demo + expanded mode and
+# capture the screen with screencapture. No UI automation is involved, so this shows
+# what the app looks like on launch, not a tested interaction.
+jobs:
+  shot:
+    name: launch screenshots (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            arch: x64
+          - runner: macos-15
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the app
+        run: bash scripts/build-app.sh "$PWD/build/NotchDeck.app"
+      - name: Launch and capture
+        run: |
+          mkdir -p shots
+          sw_vers > shots/env.txt; uname -m >> shots/env.txt
+          system_profiler SPDisplaysDataType 2>/dev/null | head -30 >> shots/env.txt || true
+          screencapture -x shots/00-before-launch.png || echo "screencapture failed" >> shots/env.txt
+          NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
+            "$PWD/build/NotchDeck.app/Contents/MacOS/NotchDeck" > shots/deck.log 2>&1 &
+          for _ in $(seq 1 60); do test -f deck-ready && break; sleep 1; done
+          test -f deck-ready && echo "ready file seen" >> shots/env.txt || echo "no ready file" >> shots/env.txt
+          sleep 4
+          screencapture -x shots/01-expanded.png
+          sleep 6
+          screencapture -x shots/02-expanded-later.png
+          ls -la shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: launch-screenshots-${{ matrix.arch }}
+          path: shots/
+          retention-days: 14
