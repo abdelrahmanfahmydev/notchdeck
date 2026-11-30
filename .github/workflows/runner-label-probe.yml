@@ -1,0 +1,21 @@
+name: runner-label-probe
+run-name: macOS runner label probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+# Diagnostic only: which hosted macOS labels get a runner on this account, and what each reports.
+jobs:
+  probe:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.label }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        label: [macos-latest, macos-15, macos-26]
+    steps:
+      - run: |
+          echo "label=${{ matrix.label }}"
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string
+          echo "runner=$RUNNER_NAME os=$RUNNER_OS arch=$RUNNER_ARCH"
