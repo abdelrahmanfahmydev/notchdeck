@@ -63,7 +63,7 @@ jobs:
           duration-minutes: '8'
           file-exchange: '1'
           launch: |
-            NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
+            NOTCHDECK_REGULAR=1 NOTCHDECK_DEMO=1 NOTCHDECK_START_EXPANDED=1 NOTCHDECK_READY_FILE="$PWD/deck-ready" \
               "$PWD/build/NotchDeck.app/Contents/MacOS/NotchDeck" > deck.log 2>&1 &
           ready: test -f deck-ready || { cat deck.log >&2; false; }
       - name: Assert the client result

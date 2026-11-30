@@ -220,13 +220,16 @@ struct SystemTab: View {
                 ceiling: nil
             )
         }
-        .padding(12)
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
+        .padding(.bottom, 28)
         .overlay(alignment: .bottomLeading) {
             if let snapshot {
                 Text("\(snapshot.host.isEmpty ? "mac" : snapshot.host) · \(snapshot.cores) cores · up \(Format.uptime(snapshot.uptimeSeconds)) · load \(Format.load(snapshot.load.one))")
                     .font(.system(size: 9))
                     .foregroundColor(.white.opacity(0.35))
                     .padding(.leading, 14)
+                    .padding(.bottom, 8)
                     .accessibilityIdentifier("SystemFooter")
             }
         }
