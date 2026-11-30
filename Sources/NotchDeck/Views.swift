@@ -79,6 +79,32 @@ struct CollapsedDeck: View {
     }
 }
 
+// MARK: - Shared design pieces
+
+/// System blur behind the panel (the real macOS material, not a flat fill).
+struct VisualEffectBlur: NSViewRepresentable {
+    var material: NSVisualEffectView.Material = .hudWindow
+
+    func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = .behindWindow
+        view.state = .active
+        return view
+    }
+
+    func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
+    }
+}
+
+enum Palette {
+    static let cpu = [Color(red: 0.36, green: 0.84, blue: 1.0), Color(red: 0.30, green: 0.50, blue: 1.0)]
+    static let memory = [Color(red: 0.86, green: 0.50, blue: 1.0), Color(red: 1.0, green: 0.42, blue: 0.62)]
+    static let disk = [Color(red: 1.0, green: 0.78, blue: 0.36), Color(red: 1.0, green: 0.52, blue: 0.30)]
+    static let network = [Color(red: 0.42, green: 0.95, blue: 0.62), Color(red: 0.20, green: 0.78, blue: 0.80)]
+}
+
 // MARK: - Expanded
 
 struct ExpandedDeck: View {
@@ -88,56 +114,90 @@ struct ExpandedDeck: View {
     let revision: UInt64
     let actions: DeckActions
 
+    private var artworkImage: NSImage? {
+        guard model.state.selectedTab == .nowPlaying, let data = model.nowPlaying.artwork else { return nil }
+        return NSImage(data: data)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             header
-            Divider().background(Color.white.opacity(0.08))
             content
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .background(
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .fill(Color.black.opacity(0.86))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        .stroke(Color.white.opacity(0.10), lineWidth: 0.5)
+        .background(backdrop)
+        .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 26, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.04)],
+                                   startPoint: .top, endPoint: .bottom),
+                    lineWidth: 0.8
                 )
         )
         .accessibilityIdentifier("DeckPanel")
     }
 
+    /// Blur material, with the cover art blurred over it on the Now Playing tab.
+    private var backdrop: some View {
+        ZStack {
+            VisualEffectBlur()
+            Color.black.opacity(0.46)
+            if let image = artworkImage {
+                Image(nsImage: image)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .scaleEffect(1.5)
+                    .blur(radius: 38)
+                    .saturation(1.5)
+                    .opacity(0.9)
+                LinearGradient(colors: [Color.black.opacity(0.10), Color.black.opacity(0.50)],
+                               startPoint: .top, endPoint: .bottom)
+            } else {
+                LinearGradient(colors: [Color(red: 0.20, green: 0.24, blue: 0.40).opacity(0.35), Color.clear],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
+    }
+
     private var header: some View {
         HStack(spacing: 10) {
             Text("NotchDeck")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.white.opacity(0.85))
+                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .foregroundColor(.white.opacity(0.7))
                 .accessibilityIdentifier("DeckTitle")
 
             Spacer(minLength: 8)
 
-            ForEach(DeckState.Tab.allCases, id: \.rawValue) { tab in
-                TabButton(
-                    title: tab.title,
-                    identifier: tab == .system ? "TabSystem" : "TabNowPlaying",
-                    isSelected: model.state.selectedTab == tab
-                ) {
-                    actions.select(tab)
+            HStack(spacing: 2) {
+                ForEach(DeckState.Tab.allCases, id: \.rawValue) { tab in
+                    TabButton(
+                        title: tab.title,
+                        symbol: tab == .system ? "gauge.medium" : "music.note",
+                        identifier: tab == .system ? "TabSystem" : "TabNowPlaying",
+                        isSelected: model.state.selectedTab == tab
+                    ) {
+                        actions.select(tab)
+                    }
                 }
             }
+            .padding(3)
+            .background(Capsule().fill(Color.white.opacity(0.10)))
 
             Button(action: actions.close) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(.white.opacity(0.6))
-                    .frame(width: 20, height: 20)
-                    .background(Circle().fill(Color.white.opacity(0.08)))
+                    .font(.system(size: 9, weight: .bold))
+                    .foregroundColor(.white.opacity(0.7))
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Color.white.opacity(0.10)))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("DeckClose")
             .accessibilityLabel("Close")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 18)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
     }
 
     @ViewBuilder
@@ -153,21 +213,23 @@ struct ExpandedDeck: View {
 
 struct TabButton: View {
     let title: String
+    let symbol: String
     let identifier: String
     let isSelected: Bool
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(isSelected ? .white : .white.opacity(0.5))
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isSelected ? Color.white.opacity(0.14) : Color.clear)
-                )
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold, design: .rounded))
+            }
+            .foregroundColor(isSelected ? .white : .white.opacity(0.55))
+            .padding(.horizontal, 11)
+            .padding(.vertical, 5)
+            .background(Capsule().fill(isSelected ? Color.white.opacity(0.22) : Color.clear))
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)
@@ -188,118 +250,241 @@ struct SystemTab: View {
     static func shortHost(_ host: String) -> String {
         let first = host.split(separator: ".").first.map(String.init) ?? host
         if first.isEmpty { return "mac" }
-        return first.count > 18 ? String(first.prefix(17)) + "…" : first
+        return first.count > 18 ? String(first.prefix(17)) + "\u{2026}" : first
     }
 
     var body: some View {
         let snapshot = model.snapshot
-        return HStack(spacing: 10) {
-            MetricCard(
-                title: "CPU",
-                identifier: "CPU",
-                value: snapshot.map { Format.percent($0.cpu.busy) } ?? "--",
-                detail: snapshot.map { "user \(Format.percent($0.cpu.user)) · sys \(Format.percent($0.cpu.system))" } ?? "waiting for a sample",
-                history: model.cpuHistory,
-                ceiling: 100
-            )
-            MetricCard(
-                title: "Memory",
-                identifier: "Memory",
-                value: snapshot.map { Format.percentFraction($0.memory.usedFraction) } ?? "--",
-                detail: snapshot.map { "\(Format.bytes($0.memory.used)) of \(Format.bytes($0.memory.total))" } ?? "",
-                history: model.memoryHistory,
-                ceiling: 100
-            )
-            MetricCard(
-                title: "Disk",
-                identifier: "Disk",
-                value: snapshot.map { Format.percentFraction($0.disk.usedFraction) } ?? "--",
-                detail: snapshot.map { "\(Format.bytes($0.disk.free)) free of \(Format.bytes($0.disk.total))" } ?? "",
-                history: model.diskHistory,
-                ceiling: 100
-            )
-            MetricCard(
-                title: "Network",
-                identifier: "Network",
-                value: snapshot.map { Format.rate($0.network.rxBps + $0.network.txBps) } ?? "--",
-                detail: snapshot.map { "↓ \(Format.rate($0.network.rxBps))  ↑ \(Format.rate($0.network.txBps))" } ?? "",
-                history: model.networkHistory,
-                ceiling: nil
-            )
-        }
-        .padding(.horizontal, 12)
-        .padding(.top, 12)
-        .padding(.bottom, 28)
-        .overlay(alignment: .bottomLeading) {
+        return VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                MetricRing(
+                    title: "CPU", identifier: "CPU",
+                    fraction: snapshot.map { $0.cpu.busy / 100 } ?? 0,
+                    value: snapshot.map { Format.percent($0.cpu.busy) } ?? "--",
+                    detail: snapshot.map { "user \(Format.percent($0.cpu.user)) \u{00B7} sys \(Format.percent($0.cpu.system))" } ?? "waiting for a sample",
+                    colors: Palette.cpu
+                )
+                MetricRing(
+                    title: "Memory", identifier: "Memory",
+                    fraction: snapshot?.memory.usedFraction ?? 0,
+                    value: snapshot.map { Format.percentFraction($0.memory.usedFraction) } ?? "--",
+                    detail: snapshot.map { "\(Format.bytes($0.memory.used)) of \(Format.bytes($0.memory.total))" } ?? "",
+                    colors: Palette.memory
+                )
+                MetricRing(
+                    title: "Disk", identifier: "Disk",
+                    fraction: snapshot?.disk.usedFraction ?? 0,
+                    value: snapshot.map { Format.percentFraction($0.disk.usedFraction) } ?? "--",
+                    detail: snapshot.map { "\(Format.bytes($0.disk.free)) free" } ?? "",
+                    colors: Palette.disk
+                )
+                MetricTrend(
+                    title: "Network", identifier: "Network",
+                    value: snapshot.map { Format.rate($0.network.rxBps + $0.network.txBps) } ?? "--",
+                    detail: snapshot.map { "\u{2193} \(Format.rate($0.network.rxBps))  \u{2191} \(Format.rate($0.network.txBps))" } ?? "",
+                    history: model.networkHistory,
+                    colors: Palette.network
+                )
+            }
             if let snapshot {
-                Text("\(Self.shortHost(snapshot.host)) · \(snapshot.cores) cores · up \(Format.uptime(snapshot.uptimeSeconds)) · load \(Format.load(snapshot.load.one))")
-                    .font(.system(size: 9))
-                    .foregroundColor(.white.opacity(0.35))
+                Text("\(Self.shortHost(snapshot.host)) \u{00B7} \(snapshot.cores) cores \u{00B7} up \(Format.uptime(snapshot.uptimeSeconds)) \u{00B7} load \(Format.load(snapshot.load.one))")
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.4))
                     .lineLimit(1)
                     .truncationMode(.tail)
-                    .padding(.horizontal, 14)
-                    .padding(.bottom, 8)
                     .accessibilityIdentifier("SystemFooter")
             }
         }
+        .padding(.horizontal, 18)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
     }
 }
 
-struct MetricCard: View {
+/// A gauge ring with the reading inside it and the label and detail beneath.
+struct MetricRing: View {
     let title: String
     let identifier: String
+    let fraction: Double
     let value: String
     let detail: String
-    let history: [Double]
-    let ceiling: Double?
+    let colors: [Color]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title.uppercased())
-                .font(.system(size: 9, weight: .semibold))
-                .foregroundColor(.white.opacity(0.45))
-            Text(value)
-                .font(.system(size: 19, weight: .semibold).monospacedDigit())
-                .foregroundColor(.white.opacity(0.95))
-                .accessibilityIdentifier(identifier + "Value")
-            Text(detail)
-                .font(.system(size: 9))
-                .foregroundColor(.white.opacity(0.4))
-                .lineLimit(1)
-            SparklineView(values: history, ceiling: ceiling)
-                .frame(height: 24)
+        VStack(spacing: 6) {
+            ZStack {
+                Circle().stroke(Color.white.opacity(0.10), lineWidth: 6)
+                Circle()
+                    .trim(from: 0, to: CGFloat(min(1, max(0.001, fraction))))
+                    .stroke(
+                        LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing),
+                        style: StrokeStyle(lineWidth: 6, lineCap: .round)
+                    )
+                    .rotationEffect(.degrees(-90))
+                Text(value)
+                    .font(.system(size: 14, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundColor(.white)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .accessibilityIdentifier(identifier + "Value")
+            }
+            .frame(width: 66, height: 66)
+            VStack(spacing: 1) {
+                Text(title.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .kerning(0.8)
+                    .foregroundColor(colors[0].opacity(0.95))
+                Text(detail)
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.5))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+            }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.white.opacity(0.055))
-        )
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.06)))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(identifier + "Card")
     }
 }
 
-struct SparklineView: View {
+/// Same footprint as a ring, drawn as a smooth filled trend for a value with no natural ceiling.
+struct MetricTrend: View {
+    let title: String
+    let identifier: String
+    let value: String
+    let detail: String
+    let history: [Double]
+    let colors: [Color]
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.white.opacity(0.07))
+                SmoothArea(values: history, colors: colors)
+                    .padding(.horizontal, 4)
+                    .padding(.bottom, 4)
+                Text(value)
+                    .font(.system(size: 13, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundColor(.white)
+                    .minimumScaleFactor(0.7)
+                    .lineLimit(1)
+                    .padding(.bottom, 26)
+                    .accessibilityIdentifier(identifier + "Value")
+            }
+            .frame(height: 66)
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            VStack(spacing: 1) {
+                Text(title.uppercased())
+                    .font(.system(size: 9, weight: .bold, design: .rounded))
+                    .kerning(0.8)
+                    .foregroundColor(colors[0].opacity(0.95))
+                Text(detail)
+                    .font(.system(size: 9, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.5))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white.opacity(0.06)))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(identifier + "Card")
+    }
+}
+
+struct SmoothArea: View {
     let values: [Double]
-    let ceiling: Double?
+    let colors: [Color]
 
     var body: some View {
         GeometryReader { geometry in
-            Path { path in
-                let points = Sparkline.points(values: values, in: geometry.size, ceiling: ceiling)
-                guard let first = points.first else { return }
-                path.move(to: first)
-                for point in points.dropFirst() {
-                    path.addLine(to: point)
+            let points = Sparkline.points(values: values, in: geometry.size, ceiling: nil)
+            ZStack {
+                Path { path in
+                    guard let first = points.first, let last = points.last else { return }
+                    path.move(to: CGPoint(x: first.x, y: geometry.size.height))
+                    path.addLine(to: first)
+                    for point in points.dropFirst() { path.addLine(to: point) }
+                    path.addLine(to: CGPoint(x: last.x, y: geometry.size.height))
+                    path.closeSubpath()
                 }
+                .fill(LinearGradient(colors: [colors[0].opacity(0.45), colors[1].opacity(0.02)],
+                                     startPoint: .top, endPoint: .bottom))
+                Path { path in
+                    guard let first = points.first else { return }
+                    path.move(to: first)
+                    for point in points.dropFirst() { path.addLine(to: point) }
+                }
+                .stroke(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing),
+                        style: StrokeStyle(lineWidth: 1.6, lineCap: .round, lineJoin: .round))
             }
-            .stroke(Color.accentColor.opacity(0.85), style: StrokeStyle(lineWidth: 1.4, lineCap: .round, lineJoin: .round))
         }
     }
 }
 
 // MARK: - Now playing
+
+/// A decorative wavy line. It is NOT an analysis of the audio: it only animates while the
+/// track is playing, and the bright part marks how far through the track we are.
+struct WavyLine: Shape {
+    var phase: Double
+    var amplitude: CGFloat
+    var wavelength: CGFloat = 18
+
+    var animatableData: Double {
+        get { phase }
+        set { phase = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let midY = rect.midY
+        var x: CGFloat = 0
+        path.move(to: CGPoint(x: 0, y: midY + sin(CGFloat(phase)) * amplitude))
+        while x <= rect.width {
+            let y = midY + sin(x / wavelength * 2 * .pi + CGFloat(phase)) * amplitude
+            path.addLine(to: CGPoint(x: x, y: y))
+            x += 1.5
+        }
+        return path
+    }
+}
+
+struct WaveProgress: View {
+    let progress: Double
+    let isPlaying: Bool
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: !isPlaying)) { context in
+            let phase = isPlaying ? context.date.timeIntervalSinceReferenceDate * 3.2 : 0
+            GeometryReader { geometry in
+                let x = geometry.size.width * CGFloat(progress)
+                ZStack(alignment: .leading) {
+                    Rectangle()
+                        .fill(Color.white.opacity(0.22))
+                        .frame(height: 2)
+                        .clipShape(Capsule())
+                        .frame(maxHeight: .infinity)
+                    WavyLine(phase: phase, amplitude: isPlaying ? 4.5 : 3)
+                        .stroke(Color.white, style: StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round))
+                        .mask(
+                            Rectangle().frame(width: max(0, x)).frame(maxWidth: .infinity, alignment: .leading)
+                        )
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: 10, height: 10)
+                        .shadow(color: .black.opacity(0.35), radius: 3)
+                        .offset(x: max(0, x - 5))
+                }
+            }
+        }
+        .frame(height: 16)
+        .accessibilityIdentifier("TrackProgress")
+    }
+}
 
 struct NowPlayingTab: View {
     let model: AppModel
@@ -310,52 +495,70 @@ struct NowPlayingTab: View {
 
     var body: some View {
         let playing = model.nowPlaying
-        return HStack(spacing: 14) {
+        return HStack(spacing: 18) {
             artwork(for: playing)
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 Text(playing.isEmpty ? "Nothing playing" : playing.title)
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.95))
+                    .font(.system(size: 18, weight: .bold, design: .rounded))
+                    .foregroundColor(.white)
                     .lineLimit(1)
                     .accessibilityIdentifier("TrackTitle")
                 Text(playing.isEmpty ? "Start something in Music, Spotify or a browser" : playing.artist)
-                    .font(.system(size: 11))
-                    .foregroundColor(.white.opacity(0.5))
+                    .font(.system(size: 12, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.65))
                     .lineLimit(1)
                     .accessibilityIdentifier("TrackArtist")
 
-                progress(playing)
+                Spacer(minLength: 2)
 
-                HStack(spacing: 12) {
-                    transport("backward.fill", identifier: "MediaPrevious", label: "Previous") {
+                WaveProgress(progress: playing.progress, isPlaying: playing.isPlaying)
+
+                HStack {
+                    Text(Format.clock(playing.elapsed))
+                    Spacer()
+                    Text(Format.clock(playing.duration))
+                }
+                .font(.system(size: 9, weight: .medium, design: .rounded).monospacedDigit())
+                .foregroundColor(.white.opacity(0.55))
+
+                HStack(spacing: 18) {
+                    Spacer()
+                    transport("backward.fill", size: 14, identifier: "MediaPrevious", label: "Previous") {
                         actions.media(.previous)
                     }
-                    transport(playing.isPlaying ? "pause.fill" : "play.fill", identifier: "MediaToggle", label: playing.isPlaying ? "Pause" : "Play") {
-                        actions.media(.toggle)
+                    Button(action: { actions.media(.toggle) }) {
+                        Image(systemName: playing.isPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(.black.opacity(0.85))
+                            .frame(width: 36, height: 36)
+                            .background(Circle().fill(Color.white))
                     }
-                    transport("forward.fill", identifier: "MediaNext", label: "Next") {
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("MediaToggle")
+                    .accessibilityLabel(playing.isPlaying ? "Pause" : "Play")
+                    transport("forward.fill", size: 14, identifier: "MediaNext", label: "Next") {
                         actions.media(.next)
                     }
                     Spacer()
                     Button(action: actions.refreshMedia) {
-                        Text("Music/Spotify")
-                            .font(.system(size: 9))
-                            .foregroundColor(.white.opacity(0.45))
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundColor(.white.opacity(0.55))
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("MediaRefresh")
                     .accessibilityLabel("Read Music or Spotify")
                 }
-                .padding(.top, 2)
 
-                Text(playing.isEmpty ? "source: \(playing.source)" : "\(playing.source) · \(Format.clock(playing.elapsed)) / \(Format.clock(playing.duration))")
-                    .font(.system(size: 9))
-                    .foregroundColor(.white.opacity(0.3))
+                Text(playing.isEmpty ? "source: \(playing.source)" : "\(playing.source)")
+                    .font(.system(size: 8, weight: .medium, design: .rounded))
+                    .foregroundColor(.white.opacity(0.35))
                     .accessibilityIdentifier("MediaSource")
             }
-            Spacer(minLength: 0)
         }
-        .padding(16)
+        .padding(.horizontal, 20)
+        .padding(.top, 8)
+        .padding(.bottom, 12)
     }
 
     private func artwork(for playing: NowPlaying) -> some View {
@@ -364,38 +567,25 @@ struct NowPlayingTab: View {
                 Image(nsImage: image).resizable().aspectRatio(contentMode: .fill)
             } else {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color.white.opacity(0.07))
+                    RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white.opacity(0.10))
                     Image(systemName: "music.note")
-                        .font(.system(size: 22))
-                        .foregroundColor(.white.opacity(0.35))
+                        .font(.system(size: 26))
+                        .foregroundColor(.white.opacity(0.45))
                 }
             }
         }
-        .frame(width: 84, height: 84)
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .frame(width: 112, height: 112)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .shadow(color: .black.opacity(0.45), radius: 14, y: 6)
         .accessibilityIdentifier("Artwork")
     }
 
-    private func progress(_ playing: NowPlaying) -> some View {
-        GeometryReader { geometry in
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.10))
-                Capsule()
-                    .fill(Color.accentColor.opacity(0.85))
-                    .frame(width: geometry.size.width * CGFloat(playing.progress))
-            }
-        }
-        .frame(height: 4)
-        .accessibilityIdentifier("TrackProgress")
-    }
-
-    private func transport(_ systemName: String, identifier: String, label: String, action: @escaping () -> Void) -> some View {
+    private func transport(_ systemName: String, size: CGFloat, identifier: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemName)
-                .font(.system(size: 12, weight: .semibold))
+                .font(.system(size: size, weight: .semibold))
                 .foregroundColor(.white.opacity(0.9))
-                .frame(width: 30, height: 26)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.10)))
+                .frame(width: 30, height: 30)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(identifier)

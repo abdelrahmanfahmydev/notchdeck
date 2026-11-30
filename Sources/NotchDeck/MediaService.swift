@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import MediaBridge
 import NotchDeckCore
@@ -11,6 +12,26 @@ private func mediaTrampoline(_ json: UnsafePointer<CChar>?, _ context: UnsafeMut
 /// Bridges the Objective-C MediaRemote shim to Swift, with an AppleScript
 /// fallback for Music and Spotify that only runs when asked.
 final class MediaService {
+    /// Generated cover art for demo runs only (a gradient with soft circles). Never shown
+    /// for a real track.
+    static func demoArtwork() -> Data? {
+        let size = NSSize(width: 240, height: 240)
+        let image = NSImage(size: size)
+        image.lockFocus()
+        NSGradient(colors: [
+            NSColor(calibratedRed: 0.98, green: 0.36, blue: 0.45, alpha: 1),
+            NSColor(calibratedRed: 0.55, green: 0.28, blue: 0.95, alpha: 1),
+            NSColor(calibratedRed: 0.16, green: 0.45, blue: 0.98, alpha: 1)
+        ])?.draw(in: NSRect(origin: .zero, size: size), angle: 315)
+        NSColor(calibratedRed: 1, green: 0.85, blue: 0.4, alpha: 0.85).setFill()
+        NSBezierPath(ovalIn: NSRect(x: 120, y: 120, width: 90, height: 90)).fill()
+        NSColor(calibratedWhite: 1, alpha: 0.18).setFill()
+        NSBezierPath(ovalIn: NSRect(x: 20, y: 30, width: 130, height: 130)).fill()
+        image.unlockFocus()
+        guard let tiff = image.tiffRepresentation, let rep = NSBitmapImageRep(data: tiff) else { return nil }
+        return rep.representation(using: .png, properties: [:])
+    }
+
     private var onUpdate: ((NowPlaying) -> Void)?
     private var started = false
     private let demo = ProcessInfo.processInfo.environment["NOTCHDECK_DEMO"] == "1"
@@ -25,7 +46,7 @@ final class MediaService {
                 isPlaying: true,
                 elapsed: 42,
                 duration: 180,
-                artwork: nil,
+                artwork: MediaService.demoArtwork(),
                 source: "demo"
             ))
             return
