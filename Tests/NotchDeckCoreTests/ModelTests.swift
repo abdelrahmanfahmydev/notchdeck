@@ -23,9 +23,9 @@ final class SparklineTests: XCTestCase {
         let points = Sparkline.points(values: [0, 50, 100], in: CGSize(width: 100, height: 20), ceiling: 100)
         XCTAssertEqual(points.count, 3)
         XCTAssertEqual(points.first?.x, 0)
-        XCTAssertEqual(points.last?.x, 100, accuracy: 0.0001)
-        XCTAssertEqual(points.last?.y, 0, accuracy: 0.0001)
-        XCTAssertEqual(points.first?.y, 20, accuracy: 0.0001)
+        XCTAssertEqual(Double(points.last?.x ?? .nan), 100, accuracy: 0.0001)
+        XCTAssertEqual(Double(points.last?.y ?? .nan), 0, accuracy: 0.0001)
+        XCTAssertEqual(Double(points.first?.y ?? .nan), 20, accuracy: 0.0001)
     }
 
     func testValuesAboveTheCeilingClamp() {
